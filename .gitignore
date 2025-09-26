@@ -87,3 +87,4 @@ supabase/.env
 
 # N8N
 .n8n/backend/.env.backup
+*.env.backup
