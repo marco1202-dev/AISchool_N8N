@@ -94,6 +94,9 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (username, password) => {
     try {
+      // Check baseURL of api object using console.dir for better inspection
+      console.dir(api, { depth: null });
+      console.log('api.baseURL:', api.defaults.baseURL);
       const response = await api.post('/api/auth/login', {
         username: username.trim(),
         password: password
@@ -141,6 +144,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_user');
     localStorage.removeItem('current_session');
+    localStorage.removeItem('is_admin_user');
   };
 
   const verifyToken = async () => {

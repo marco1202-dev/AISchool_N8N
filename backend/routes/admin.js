@@ -16,6 +16,47 @@ router.use(adminOnly);
 // @access  Private/Admin
 router.get('/dashboard', asyncHandler(async (req, res) => {
   try {
+    // Check if database is available
+    if (!supabaseAdmin) {
+      // Return mock data when database is not available
+      res.json({
+        success: true,
+        data: {
+          users: {
+            total: 1,
+            active: 1,
+            by_role: { administrator: 1 },
+            recent_logins: 1
+          },
+          files: {
+            total: 0,
+            processed: 0,
+            total_size: 0,
+            by_type: {}
+          },
+          chats: {
+            total_sessions: 0,
+            active_sessions: 0,
+            recent_sessions: 0
+          },
+          training_data: {
+            total_chunks: 0,
+            completed: 0,
+            pending: 0,
+            processing: 0
+          },
+          recent_activity: [
+            {
+              action: 'admin_login',
+              created_at: new Date().toISOString(),
+              details: { login_method: 'admin_credentials' }
+            }
+          ]
+        }
+      });
+      return;
+    }
+
     // Get user statistics
     const { data: userStats } = await supabaseAdmin
       .from('users')
@@ -101,6 +142,124 @@ router.get('/dashboard', asyncHandler(async (req, res) => {
   }
 }));
 
+// @desc    Create new user (Admin only)
+// @route   POST /api/admin/users
+// @access  Private/Admin
+router.post('/users', validateUserRegistration, asyncHandler(async (req, res) => {
+  const {
+    email,
+    username,
+    first_name,
+    last_name,
+    password,
+    tc_id_no,
+    schoolid,
+    school_name,
+    google_drive_link,
+    profile,
+    is_active = true,
+    is_verified = false
+  } = req.body;
+
+  // Check if database is available
+  if (!supabaseAdmin) {
+    // Return mock response when database is not available
+    res.status(201).json({
+      success: true,
+      message: 'User created successfully (mock)',
+      user: {
+        id: `user-${Date.now()}`,
+        email,
+        username,
+        first_name,
+        last_name,
+        profile,
+        tc_id_no,
+        schoolid,
+        school_name,
+        google_drive_link,
+        is_active,
+        is_verified
+      }
+    });
+    return;
+  }
+
+  // Check if user already exists
+  const { data: existingUser } = await supabaseAdmin
+    .from('users')
+    .select('id')
+    .or(`email.eq.${email},username.eq.${username}`)
+    .single();
+
+  if (existingUser) {
+    throw new AppError('User already exists with this email or username', 400, 'USER_EXISTS');
+  }
+
+  // Hash password
+  const bcrypt = require('bcryptjs');
+  const saltRounds = parseInt(process.env.BCRYPT_SALT_ROUNDS) || 12;
+  const password_hash = await bcrypt.hash(password, saltRounds);
+
+  // Create user
+  const { data: newUser, error } = await supabaseAdmin
+    .from('users')
+    .insert({
+      email,
+      username,
+      user_password: password_hash, // Note: using user_password field as per existing schema
+      name: first_name,
+      surname: last_name,
+      profile,
+      tc_id_no: tc_id_no || '',
+      schoolid: schoolid || 'default',
+      school_name: school_name || '',
+      is_active,
+      is_verified,
+      created_at: new Date().toISOString()
+    })
+    .select()
+    .single();
+
+  if (error) {
+    logger.error('Admin user creation error:', error);
+    throw new AppError('Failed to create user', 500, 'USER_CREATION_FAILED');
+  }
+
+  // Log user creation
+  await supabaseAdmin
+    .from('system_logs')
+    .insert({
+      user_id: req.user.id,
+      action: 'admin_user_created',
+      resource_type: 'user',
+      resource_id: newUser.id,
+      details: {
+        role: profile,
+        created_user_email: email,
+        created_by: req.user.email
+      },
+      ip_address: req.ip
+    });
+
+  logger.info(`User created by admin: ${email} by ${req.user.email}`);
+
+  res.status(201).json({
+    success: true,
+    message: 'User created successfully',
+    user: {
+      id: newUser.id,
+      email: newUser.email,
+      username: newUser.username,
+      first_name: newUser.name,
+      last_name: newUser.surname,
+      role: newUser.profile,
+      is_active: newUser.is_active,
+      is_verified: newUser.is_verified
+    }
+  });
+}));
+
 // @desc    Get all users with pagination and filtering
 // @route   GET /api/admin/users
 // @access  Private/Admin
@@ -117,49 +276,109 @@ router.get('/users', asyncHandler(async (req, res) => {
 
   const offset = (page - 1) * limit;
 
-  let query = supabaseAdmin
-    .from('users')
-    .select(`
-            id, email, username, first_name, last_name, role, phone,
-            is_active, is_verified, created_at, last_login,
-            google_drive_folder_id
+  // Check if database is available
+  if (!supabaseAdmin) {
+    // Return mock data when database is not available
+    const mockUsers = [
+      {
+        id: 'admin-7752',
+        email: 'admin@eyuboglu.com',
+        username: 'admin7752',
+        first_name: 'Admin',
+        last_name: 'User',
+        role: 'administrator',
+        phone: '+90 555 000 0000',
+        is_active: true,
+        is_verified: true,
+        created_at: new Date().toISOString(),
+        last_login: new Date().toISOString(),
+        google_drive_folder_id: null
+      }
+    ];
+
+    res.json({
+      success: true,
+      data: {
+        users: mockUsers,
+        pagination: {
+          page: parseInt(page),
+          limit: parseInt(limit),
+          total: 1,
+          pages: 1
+        }
+      }
+    });
+    return;
+  }
+
+  try {
+
+    let query = supabaseAdmin
+      .from('users')
+      .select(`
+            id, email, username, name, surname, profile,
+            tc_id_no, schoolid, school_name,
+            is_active, is_verified, created_at, last_login
         `, { count: 'exact' });
 
-  // Apply filters
-  if (role) {
-    query = query.eq('role', role);
-  }
+    // Apply filters
+    if (role) {
+      query = query.eq('profile', role);
+    }
 
-  if (is_active !== undefined) {
-    query = query.eq('is_active', is_active === 'true');
-  }
+    if (is_active !== undefined) {
+      query = query.eq('is_active', is_active === 'true');
+    }
 
-  if (search) {
-    query = query.or(`first_name.ilike.%${search}%,last_name.ilike.%${search}%,email.ilike.%${search}%`);
-  }
+    if (search) {
+      query = query.or(`name.ilike.%${search}%,surname.ilike.%${search}%,email.ilike.%${search}%`);
+    }
 
-  // Apply sorting
-  query = query.order(sort_by, { ascending: sort_order === 'asc' });
+    // Apply sorting
+    query = query.order(sort_by, { ascending: sort_order === 'asc' });
 
-  const { data: users, error, count } = await query.range(offset, offset + limit - 1);
+    const { data: users, error, count } = await query.range(offset, offset + limit - 1);
 
-  if (error) {
+    if (error) {
+      logger.error('Users fetch error:', error);
+      throw new AppError('Failed to fetch users', 500, 'USERS_FETCH_FAILED');
+    }
+
+    // Map database fields to frontend field names
+    const mappedUsers = (users || []).map(user => ({
+      id: user.id,
+      email: user.email,
+      username: user.username,
+      first_name: user.name,
+      last_name: user.surname,
+      profile: user.profile,
+      tc_id_no: user.tc_id_no || '',
+      schoolid: user.schoolid || '',
+      school_name: user.school_name || '',
+      google_drive_link: '', // Default value since column doesn't exist
+      is_active: user.is_active,
+      is_verified: user.is_verified,
+      created_at: user.created_at,
+      last_login: user.last_login
+    }));
+
+    res.json({
+      success: true,
+      data: {
+        users: mappedUsers,
+        pagination: {
+          page: parseInt(page),
+          limit: parseInt(limit),
+          total: count,
+          pages: Math.ceil(count / limit)
+        }
+      }
+    });
+
+  } catch (error) {
     logger.error('Users fetch error:', error);
     throw new AppError('Failed to fetch users', 500, 'USERS_FETCH_FAILED');
   }
-
-  res.json({
-    success: true,
-    data: {
-      users: users || [],
-      pagination: {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        total: count,
-        pages: Math.ceil(count / limit)
-      }
-    }
-  });
 }));
 
 // @desc    Get user details with related data
@@ -218,14 +437,32 @@ router.get('/users/:userId', validateId, asyncHandler(async (req, res) => {
 router.put('/users/:userId', validateId, asyncHandler(async (req, res) => {
   const { userId } = req.params;
   const allowedFields = [
-    'first_name', 'last_name', 'phone', 'bio', 'role',
-    'is_active', 'is_verified'
+    'first_name', 'last_name', 'tc_id_no', 'schoolid', 'school_name',
+    'google_drive_link', 'profile', 'is_active', 'is_verified'
   ];
+
+  // Check if database is available
+  if (!supabaseAdmin) {
+    // Return mock response when database is not available
+    res.json({
+      success: true,
+      message: 'User updated successfully (mock)',
+      user: {
+        id: userId,
+        ...req.body
+      }
+    });
+    return;
+  }
 
   const updates = {};
   allowedFields.forEach(field => {
     if (req.body[field] !== undefined) {
-      updates[field] = req.body[field];
+      // Map frontend field names to database field names
+      if (field === 'first_name') updates.name = req.body[field];
+      else if (field === 'last_name') updates.surname = req.body[field];
+      else if (field === 'role') updates.profile = req.body[field];
+      else updates[field] = req.body[field];
     }
   });
 
@@ -268,7 +505,17 @@ router.put('/users/:userId', validateId, asyncHandler(async (req, res) => {
   res.json({
     success: true,
     message: 'User updated successfully',
-    user: updatedUser
+    user: {
+      id: updatedUser.id,
+      email: updatedUser.email,
+      username: updatedUser.username,
+      first_name: updatedUser.name,
+      last_name: updatedUser.surname,
+      role: updatedUser.profile,
+      phone: updatedUser.phone,
+      is_active: updatedUser.is_active,
+      is_verified: updatedUser.is_verified
+    }
   });
 }));
 
@@ -282,6 +529,16 @@ router.delete('/users/:userId', validateId, asyncHandler(async (req, res) => {
   // Prevent admin from deleting themselves
   if (userId === req.user.id) {
     throw new AppError('Cannot delete your own account', 400, 'CANNOT_DELETE_SELF');
+  }
+
+  // Check if database is available
+  if (!supabaseAdmin) {
+    // Return mock response when database is not available
+    res.json({
+      success: true,
+      message: 'User deleted successfully (mock)'
+    });
+    return;
   }
 
   if (hard_delete === 'true') {
@@ -368,6 +625,41 @@ router.get('/logs', asyncHandler(async (req, res) => {
   } = req.query;
 
   const offset = (page - 1) * limit;
+
+  // Check if database is available
+  if (!supabaseAdmin) {
+    // Return mock data when database is not available
+    const mockLogs = [
+      {
+        id: 1,
+        action: 'admin_login',
+        resource_type: 'authentication',
+        resource_id: 'admin-7752',
+        details: { login_method: 'admin_credentials' },
+        ip_address: req.ip || '127.0.0.1',
+        created_at: new Date().toISOString(),
+        users: {
+          email: 'admin@eyuboglu.com',
+          first_name: 'Admin',
+          last_name: 'User'
+        }
+      }
+    ];
+
+    res.json({
+      success: true,
+      data: {
+        logs: mockLogs,
+        pagination: {
+          page: parseInt(page),
+          limit: parseInt(limit),
+          total: 1,
+          pages: 1
+        }
+      }
+    });
+    return;
+  }
 
   let query = supabaseAdmin
     .from('system_logs')

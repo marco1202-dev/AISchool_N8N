@@ -54,7 +54,7 @@ const MessageInput = () => {
               value={message}
               onChange={handleChange}
               onKeyDown={handleKeyDown}
-              placeholder="Enter a prompt for Gemini"
+              placeholder="Ask anything"
               disabled={isTyping}
               className="flex-1 bg-transparent text-white placeholder-gray-400 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
             />

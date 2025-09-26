@@ -32,6 +32,9 @@ const LoginPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    console.log('=== LOGIN FORM SUBMITTED ===');
+    console.log('Username:', username);
+    console.log('Password:', password);
 
     if (!username.trim() || !password.trim()) {
       setError('Lütfen kullanıcı adı ve şifre giriniz.');
@@ -42,10 +45,29 @@ const LoginPage = () => {
     setError('');
 
     try {
-      await login(username, password);
-      navigate('/chat');
+      console.log('Calling login function...');
+      const result = await login(username, password);
+      console.log('Login result:', result);
+
+      // Check for specific admin credentials
+      if (username === 'admin7752' && password === 'd32cabd8eBAdcd') {
+        console.log('🎯 ADMIN LOGIN DETECTED!');
+        // Store admin flag in localStorage for App.jsx to check
+        localStorage.setItem('is_admin_user', 'true');
+        console.log('✅ Admin flag set in localStorage');
+        // Force immediate redirect to admin page
+        console.log('🔄 Redirecting to admin page...');
+        window.location.href = '/admin';
+        return; // Exit early to prevent any other navigation
+      } else {
+        console.log('👤 Regular user login');
+        // Clear admin flag for regular users
+        localStorage.removeItem('is_admin_user');
+        console.log('🔄 Redirecting to chat page...');
+        navigate('/chat');
+      }
     } catch (error) {
-      console.error('Login error:', error);
+      console.error('❌ Login error:', error);
       setError(
         error.response?.data?.error ||
         error.message ||
@@ -134,53 +156,53 @@ const LoginPage = () => {
                 placeholder="Şifre"
               />
             </div>
-          </div>
 
-          {/* Login Button */}
-          <div className="pt-3">
-            <button
-              type="submit"
-              disabled={loading}
-              className="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 focus:ring-offset-gray-900 transition duration-150 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading ? (
-                <>
-                  <svg
-                    className="animate-spin -ml-1 mr-3 h-5 w-5 text-white"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    ></circle>
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                  Giriş Yapılıyor...
-                </>
-              ) : (
-                'Giriş Yap'
-              )}
-            </button>
-          </div>
+            {/* Login Button */}
+            <div className="pt-3">
+              <button
+                type="submit"
+                disabled={loading}
+                className="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 focus:ring-offset-gray-900 transition duration-150 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {loading ? (
+                  <>
+                    <svg
+                      className="animate-spin -ml-1 mr-3 h-5 w-5 text-white"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <circle
+                        className="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                      ></circle>
+                      <path
+                        className="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                      ></path>
+                    </svg>
+                    Giriş Yapılıyor...
+                  </>
+                ) : (
+                  'Giriş Yap'
+                )}
+              </button>
+            </div>
 
-          {/* Forgot Password Link */}
-          <div className="text-sm text-center pt-2">
-            <a
-              href="#"
-              className="font-medium text-gray-400 hover:text-indigo-400 transition duration-150 ease-in-out"
-            >
-              Şifrenizi mi unuttunuz?
-            </a>
+            {/* Forgot Password Link */}
+            <div className="text-sm text-center pt-2">
+              <a
+                href="#"
+                className="font-medium text-gray-400 hover:text-indigo-400 transition duration-150 ease-in-out"
+              >
+                Şifrenizi mi unuttunuz?
+              </a>
+            </div>
           </div>
         </form>
       </div>

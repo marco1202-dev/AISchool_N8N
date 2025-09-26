@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard Test</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-100">
+  <div class="min-h-screen">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b border-gray-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between items-center h-16">
+          <div class="flex items-center">
+            <h1 class="text-xl font-semibold text-gray-900">
+              Admin Dashboard Test
+            </h1>
+          </div>
+          <div class="flex items-center space-x-4">
+            <div class="text-sm text-gray-700">
+              Welcome, <span class="font-medium">Admin User</span>
+            </div>
+            <button id="logoutBtn"
+              class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md text-sm font-medium">
+              Logout
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <!-- Navigation Tabs -->
+      <div class="mb-8">
+        <nav class="flex space-x-8" aria-label="Tabs">
+          <button id="dashboardTab"
+            class="border-indigo-500 text-indigo-600 whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm">
+            📊 Dashboard
+          </button>
+          <button id="usersTab"
+            class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm">
+            👥 User Management
+          </button>
+          <button id="logsTab"
+            class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm">
+            📋 System Logs
+          </button>
+        </nav>
+      </div>
+
+      <!-- Tab Content -->
+      <div class="bg-white rounded-lg shadow">
+        <div id="dashboardContent" class="p-8">
+          <h2 class="text-2xl font-bold text-gray-900 mb-2">System Overview</h2>
+          <p class="text-gray-600 mb-8">Real-time statistics and system health</p>
+
+          <!-- Stats Grid -->
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white overflow-hidden shadow rounded-lg">
+              <div class="p-5">
+                <div class="flex items-center">
+                  <div class="flex-shrink-0">
+                    <div class="text-2xl text-blue-600">👥</div>
+                  </div>
+                  <div class="ml-5 w-0 flex-1">
+                    <dl>
+                      <dt class="text-sm font-medium text-gray-500 truncate">Total Users</dt>
+                      <dd class="text-lg font-medium text-gray-900" id="totalUsers">Loading...</dd>
+                    </dl>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white overflow-hidden shadow rounded-lg">
+              <div class="p-5">
+                <div class="flex items-center">
+                  <div class="flex-shrink-0">
+                    <div class="text-2xl text-green-600">📁</div>
+                  </div>
+                  <div class="ml-5 w-0 flex-1">
+                    <dl>
+                      <dt class="text-sm font-medium text-gray-500 truncate">Files Processed</dt>
+                      <dd class="text-lg font-medium text-gray-900" id="filesProcessed">Loading...</dd>
+                    </dl>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white overflow-hidden shadow rounded-lg">
+              <div class="p-5">
+                <div class="flex items-center">
+                  <div class="flex-shrink-0">
+                    <div class="text-2xl text-yellow-600">💬</div>
+                  </div>
+                  <div class="ml-5 w-0 flex-1">
+                    <dl>
+                      <dt class="text-sm font-medium text-gray-500 truncate">Chat Sessions</dt>
+                      <dd class="text-lg font-medium text-gray-900" id="chatSessions">Loading...</dd>
+                    </dl>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white overflow-hidden shadow rounded-lg">
+              <div class="p-5">
+                <div class="flex items-center">
+                  <div class="flex-shrink-0">
+                    <div class="text-2xl text-purple-600">🧠</div>
+                  </div>
+                  <div class="ml-5 w-0 flex-1">
+                    <dl>
+                      <dt class="text-sm font-medium text-gray-500 truncate">Training Data</dt>
+                      <dd class="text-lg font-medium text-gray-900" id="trainingData">Loading...</dd>
+                    </dl>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="usersContent" class="p-8" style="display: none;">
+          <h2 class="text-2xl font-bold text-gray-900 mb-6">User Management</h2>
+          <div id="usersList" class="space-y-4">
+            <div class="text-center py-8">
+              <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto"></div>
+              <p class="mt-2 text-gray-500">Loading users...</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="logsContent" class="p-8" style="display: none;">
+          <h2 class="text-2xl font-bold text-gray-900 mb-6">System Logs</h2>
+          <div id="logsList" class="space-y-4">
+            <div class="text-center py-8">
+              <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto"></div>
+              <p class="mt-2 text-gray-500">Loading logs...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentTab = 'dashboard';
+    let authToken = null;
+
+    // Tab switching
+    document.getElementById('dashboardTab').addEventListener('click', () => switchTab('dashboard'));
+    document.getElementById('usersTab').addEventListener('click', () => switchTab('users'));
+    document.getElementById('logsTab').addEventListener('click', () => switchTab('logs'));
+
+    function switchTab(tab) {
+      // Update tab appearance
+      document.querySelectorAll('nav button').forEach(btn => {
+        btn.className = 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm';
+      });
+
+      if (tab === 'dashboard') {
+        document.getElementById('dashboardTab').className = 'border-indigo-500 text-indigo-600 whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm';
+      } else if (tab === 'users') {
+        document.getElementById('usersTab').className = 'border-indigo-500 text-indigo-600 whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm';
+      } else if (tab === 'logs') {
+        document.getElementById('logsTab').className = 'border-indigo-500 text-indigo-600 whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm';
+      }
+
+      // Show/hide content
+      document.getElementById('dashboardContent').style.display = tab === 'dashboard' ? 'block' : 'none';
+      document.getElementById('usersContent').style.display = tab === 'users' ? 'block' : 'none';
+      document.getElementById('logsContent').style.display = tab === 'logs' ? 'block' : 'none';
+
+      currentTab = tab;
+
+      // Load data for the tab
+      if (tab === 'users') {
+        loadUsers();
+      } else if (tab === 'logs') {
+        loadLogs();
+      }
+    }
+
+    // Login function
+    async function login() {
+      try {
+        const response = await fetch('http://localhost:5002/api/auth/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            username: 'admin7752',
+            password: 'd32cabd8eBAdcd'
+          })
+        });
+
+        const data = await response.json();
+        if (data.success) {
+          authToken = data.token;
+          loadDashboard();
+        } else {
+          alert('Login failed: ' + data.error);
+        }
+      } catch (error) {
+        console.error('Login error:', error);
+        alert('Login failed: ' + error.message);
+      }
+    }
+
+    // Load dashboard data
+    async function loadDashboard() {
+      try {
+        const response = await fetch('http://localhost:5002/api/admin/dashboard', {
+          headers: {
+            'Authorization': `Bearer ${authToken}`
+          }
+        });
+
+        const data = await response.json();
+        if (data.success) {
+          document.getElementById('totalUsers').textContent = data.data.users.total;
+          document.getElementById('filesProcessed').textContent = data.data.files.processed;
+          document.getElementById('chatSessions').textContent = data.data.chats.total_sessions;
+          document.getElementById('trainingData').textContent = data.data.training_data.completed;
+        }
+      } catch (error) {
+        console.error('Dashboard load error:', error);
+      }
+    }
+
+    // Load users
+    async function loadUsers() {
+      try {
+        const response = await fetch('http://localhost:5002/api/admin/users', {
+          headers: {
+            'Authorization': `Bearer ${authToken}`
+          }
+        });
+
+        const data = await response.json();
+        if (data.success) {
+          const usersList = document.getElementById('usersList');
+          usersList.innerHTML = '';
+
+          data.data.users.forEach(user => {
+            const userDiv = document.createElement('div');
+            userDiv.className = 'bg-white shadow overflow-hidden sm:rounded-md';
+            userDiv.innerHTML = `
+                            <div class="px-6 py-4">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center">
+                                        <div class="flex-shrink-0 h-10 w-10">
+                                            <div class="h-10 w-10 rounded-full bg-gray-300 flex items-center justify-center">
+                                                <span class="text-sm font-medium text-gray-700">
+                                                    ${user.first_name[0]}${user.last_name[0]}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <div class="ml-4">
+                                            <div class="text-sm font-medium text-gray-900">
+                                                ${user.first_name} ${user.last_name}
+                                            </div>
+                                            <div class="text-sm text-gray-500">${user.email}</div>
+                                            <div class="flex items-center mt-1">
+                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                                    ${user.role}
+                                                </span>
+                                                <span class="ml-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${user.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                                                    ${user.is_active ? 'Active' : 'Inactive'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+            usersList.appendChild(userDiv);
+          });
+        }
+      } catch (error) {
+        console.error('Users load error:', error);
+      }
+    }
+
+    // Load logs
+    async function loadLogs() {
+      try {
+        const response = await fetch('http://localhost:5002/api/admin/logs', {
+          headers: {
+            'Authorization': `Bearer ${authToken}`
+          }
+        });
+
+        const data = await response.json();
+        if (data.success) {
+          const logsList = document.getElementById('logsList');
+          logsList.innerHTML = '';
+
+          data.data.logs.forEach(log => {
+            const logDiv = document.createElement('div');
+            logDiv.className = 'bg-white shadow overflow-hidden sm:rounded-md';
+            logDiv.innerHTML = `
+                            <div class="px-6 py-4">
+                                <div class="flex items-start">
+                                    <div class="flex-shrink-0">
+                                        <div class="text-2xl">📋</div>
+                                    </div>
+                                    <div class="ml-4 flex-1 min-w-0">
+                                        <div class="flex items-center justify-between">
+                                            <div>
+                                                <p class="text-sm font-medium text-gray-600">
+                                                    ${log.action.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                                                </p>
+                                                <p class="text-sm text-gray-500">
+                                                    ${log.users ? `${log.users.first_name} ${log.users.last_name} (${log.users.email})` : 'System'}
+                                                </p>
+                                            </div>
+                                            <div class="text-right">
+                                                <p class="text-sm text-gray-500">
+                                                    ${new Date(log.created_at).toLocaleString()}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+            logsList.appendChild(logDiv);
+          });
+        }
+      } catch (error) {
+        console.error('Logs load error:', error);
+      }
+    }
+
+    // Logout function
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      authToken = null;
+      alert('Logged out');
+    });
+
+    // Auto-login on page load
+    window.addEventListener('load', () => {
+      login();
+    });
+  </script>
+</body>
+
+</html>

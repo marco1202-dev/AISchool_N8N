@@ -86,4 +86,4 @@ token.json
 supabase/.env
 
 # N8N
-.n8n/
+.n8n/backend/.env.backup

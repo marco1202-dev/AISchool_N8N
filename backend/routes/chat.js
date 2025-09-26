@@ -75,7 +75,10 @@ router.post('/message', authenticateToken, validateChatMessage, asyncHandler(asy
   // Trigger N8N workflow to process user's files
   try {
     logger.info(`Triggering N8N workflow for user: ${req.user.email}, message: "${message.substring(0, 50)}..."`);
-    
+
+    console.log('===========N8N_WEBHOOK_URL===========', process.env.N8N_WEBHOOK_URL);
+    console.log('===========N8N_API_KEY===========', process.env.N8N_API_KEY);
+
     // Log N8N configuration
     console.log('🔧 N8N Configuration:', {
       webhookUrl: process.env.N8N_WEBHOOK_URL ? 'Present' : 'Missing',
@@ -108,9 +111,9 @@ router.post('/message', authenticateToken, validateChatMessage, asyncHandler(asy
       },
       timeout: 30000 // 30 second timeout
     });
-    
+    console.log('✅ N8N Payload:', n8nPayload);
     console.log('✅ N8N Response Status:', n8nResponse.status);
-    console.log('✅ N8N Response Data:', n8nResponse.data);
+    // console.log('✅ N8N Response Data:', n8nResponse);
     logger.info('N8N workflow triggered successfully:', n8nResponse.data);
 
     // Return immediate response to frontend
@@ -135,7 +138,7 @@ router.post('/message', authenticateToken, validateChatMessage, asyncHandler(asy
     console.log('  - Error Response:', n8nError.response?.data);
     console.log('  - Error Status:', n8nError.response?.status);
     console.log('  - Error Headers:', n8nError.response?.headers);
-    
+
     logger.error('N8N workflow trigger failed:', n8nError.message);
 
     // Update message with error status
@@ -192,7 +195,7 @@ router.post('/test', asyncHandler(async (req, res) => {
   console.log('🧪 Test endpoint called');
   console.log('📝 Request body:', JSON.stringify(req.body, null, 2));
   console.log('🔑 Headers:', JSON.stringify(req.headers, null, 2));
-  
+
   res.json({
     success: true,
     message: 'Test endpoint working',
@@ -219,9 +222,9 @@ router.get('/test', asyncHandler(async (req, res) => {
 router.post('/test-trained-data', asyncHandler(async (req, res) => {
   console.log('🧪 Test trained_data endpoint called');
   console.log('📝 Request body:', JSON.stringify(req.body, null, 2));
-  
+
   const { trained_data, user_id, session_id, message } = req.body;
-  
+
   if (trained_data) {
     console.log('✅ Test trained_data received:', trained_data.substring(0, 100) + '...');
     res.json({
@@ -248,7 +251,7 @@ router.post('/test-trained-data', asyncHandler(async (req, res) => {
 // @access  Public
 router.post('/test-n8n', asyncHandler(async (req, res) => {
   console.log('🧪 Testing N8N connectivity...');
-  
+
   try {
     // Check environment variables
     if (!process.env.N8N_WEBHOOK_URL) {
@@ -279,13 +282,13 @@ router.post('/test-n8n', asyncHandler(async (req, res) => {
     };
 
     console.log('📤 Sending test payload to N8N...');
-    
+
     const response = await axios.post(process.env.N8N_WEBHOOK_URL, testPayload, {
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${process.env.N8N_API_KEY}`
       },
-      timeout: 10000 // 10 second timeout for test
+      timeout: 30000 // 30 second timeout
     });
 
     console.log('✅ N8N Test Response:', {
@@ -328,9 +331,9 @@ router.post('/test-n8n', asyncHandler(async (req, res) => {
 // @access  Public
 router.get('/debug/session/:sessionId', asyncHandler(async (req, res) => {
   const { sessionId } = req.params;
-  
+
   console.log(`🔍 Debug endpoint called for session: ${sessionId}`);
-  
+
   try {
     // Get all messages for this session
     const { data: messages, error } = await supabaseAdmin
@@ -345,7 +348,7 @@ router.get('/debug/session/:sessionId', asyncHandler(async (req, res) => {
     }
 
     console.log(`✅ Found ${messages?.length || 0} messages for session ${sessionId}`);
-    
+
     if (messages && messages.length > 0) {
       messages.forEach((msg, index) => {
         console.log(`  Message ${index + 1}:`, {
@@ -382,14 +385,15 @@ router.get('/debug/session/:sessionId', asyncHandler(async (req, res) => {
 // @route   POST /api/chat/process
 // @access  Private (N8N only)
 router.post('/process', asyncHandler(async (req, res) => {
+  console.info('🚀 ===== PROCESS ROUTE REQUEST =====', req.body);
   console.log('🚀 ===== PROCESS ROUTE CALLED =====');
   console.log('📅 Timestamp:', new Date().toISOString());
   console.log('🔑 Authorization header:', req.headers.authorization ? 'Present' : 'Missing');
   console.log('📝 Request body keys:', Object.keys(req.body || {}));
-  
-    const { user_id, session_id, message, processed_files, trained_data } = req.body;
-  
-    // Basic validation
+
+  const { user_id, session_id, message, processed_files, trained_data } = req.body;
+
+  // Basic validation
   if (!user_id || !session_id || !message) {
     console.log('❌ Missing required fields');
     return res.status(400).json({
@@ -397,18 +401,19 @@ router.post('/process', asyncHandler(async (req, res) => {
       error: 'Missing required fields: user_id, session_id, and message are required'
     });
   }
-  
+
   console.log('✅ Basic validation passed');
-  
+
   // Check if trained_data is present (optional field)
   if (!trained_data) {
     console.log('⚠️ No trained_data (AI response) received from n8n');
   } else {
     console.log('✅ trained_data (AI response) received from n8n');
     console.log('📝 Trained data content preview:', trained_data.substring(0, 200) + (trained_data.length > 200 ? '...' : ''));
+    console.log('📝 Trained data content:', trained_data);
     console.log('📏 Trained data length:', trained_data.length, 'characters');
   }
-  
+
   // Extract chunks from processed_files if available
   let extractedChunks = [];
   if (processed_files) {
@@ -425,7 +430,7 @@ router.post('/process', asyncHandler(async (req, res) => {
       }];
     }
   }
-  
+
   // 🔍 CONSOLE LOGGING: Log all N8N incoming data
   console.log('\n🚀 ===== N8N WEBHOOK DATA RECEIVED =====');
   console.log('📅 Timestamp:', new Date().toISOString());
@@ -441,7 +446,7 @@ router.post('/process', asyncHandler(async (req, res) => {
   console.log('  - chunks_count:', extractedChunks ? extractedChunks.length : 0);
   console.log('  - processed_files_count:', processed_files ? processed_files.length : 0);
   console.log('  - trained_data:', trained_data ? 'Present' : 'Missing');
-  
+
   if (extractedChunks && extractedChunks.length > 0) {
     console.log('\n📄 CHUNKS DETAILS:');
     extractedChunks.forEach((chunk, index) => {
@@ -484,10 +489,12 @@ router.post('/process', asyncHandler(async (req, res) => {
 
   // Verify this is a legitimate N8N request
   const authHeader = req.headers.authorization;
+  console.log('=======header=======', req.headers);
+  logger.info(`==== Authorization header: ${authHeader}`);
   console.log('🔑 Checking authorization...');
   console.log('🔑 Expected API key:', process.env.N8N_API_KEY ? 'Present' : 'Missing');
   console.log('🔑 Received header:', authHeader ? 'Present' : 'Missing');
-  
+
   if (!authHeader || authHeader !== `Bearer ${process.env.N8N_API_KEY}`) {
     console.log('❌ Authorization failed');
     throw new AppError('Unauthorized', 401, 'UNAUTHORIZED');
@@ -512,7 +519,7 @@ router.post('/process', asyncHandler(async (req, res) => {
         .from('chat_messages')
         .select('id')
         .limit(1);
-      
+
       if (testError) {
         console.log('❌ Database connection test failed:', testError);
         throw new AppError('Database connection failed', 500, 'DATABASE_CONNECTION_FAILED');
@@ -526,7 +533,7 @@ router.post('/process', asyncHandler(async (req, res) => {
     // Find the most recent message for this user and session
     console.log('🔍 Looking for recent message...');
     let message_id = null; // Declare at function scope level
-    
+
     try {
       const { data: recentMessage, error: messageError } = await supabaseAdmin
         .from('chat_messages')
@@ -633,7 +640,7 @@ router.post('/process', asyncHandler(async (req, res) => {
 
     // Prepare user context for AI
     const processedFilesArray = Array.isArray(processed_files) ? processed_files : (processed_files ? [processed_files] : []);
-    
+
     const userContext = {
       role: user.role,
       name: `${user.first_name || user.username || 'User'} ${user.last_name || ''}`.trim(),
@@ -702,11 +709,11 @@ router.post('/process', asyncHandler(async (req, res) => {
     console.log('  - User Name:', user ? `${user.first_name || 'Unknown'} ${user.last_name || ''}`.trim() : 'Unknown');
     console.log('  - User Role:', user ? user.role : 'Unknown');
     console.log('  - User Email:', user ? user.email : 'Unknown');
-    
+
     console.log('\n💬 Message Details:');
     console.log('  - Original Message:', message);
     console.log('  - Message ID:', message_id || 'Not found');
-    
+
     console.log('\n📁 Processed Files Summary:');
     if (processed_files) {
       if (Array.isArray(processed_files)) {
@@ -740,7 +747,7 @@ router.post('/process', asyncHandler(async (req, res) => {
     } else {
       console.log('  - No processed files received');
     }
-    
+
     console.log('\n🔍 Extracted Chunks Summary:');
     if (extractedChunks && extractedChunks.length > 0) {
       console.log('  - Total Chunks:', extractedChunks.length);
@@ -755,7 +762,7 @@ router.post('/process', asyncHandler(async (req, res) => {
     } else {
       console.log('  - No chunks extracted');
     }
-    
+
     console.log('\n📚 Training Data Summary:');
     if (trainingData && trainingData.length > 0) {
       console.log('  - Total Training Chunks:', trainingData.length);
@@ -763,7 +770,7 @@ router.post('/process', asyncHandler(async (req, res) => {
     } else {
       console.log('  - No existing training data found');
     }
-    
+
     console.log('\n💬 Chat History Summary:');
     if (chatHistory && chatHistory.length > 0) {
       console.log('  - Total Chat Messages:', chatHistory.length);
@@ -777,7 +784,7 @@ router.post('/process', asyncHandler(async (req, res) => {
     } else {
       console.log('  - No chat history found');
     }
-    
+
     console.log('\n🤖 AI Response (trained_data) Summary:');
     if (trained_data) {
       console.log('  - AI Response Present: Yes');
@@ -787,7 +794,7 @@ router.post('/process', asyncHandler(async (req, res) => {
     } else {
       console.log('  - AI Response Present: No');
     }
-    
+
     console.log('\n✅ Storage Status:');
     console.log('  - Message ID:', message_id || 'Not available');
     console.log('  - AI Response Length:', aiResponse.length);
@@ -795,7 +802,7 @@ router.post('/process', asyncHandler(async (req, res) => {
     console.log('  - Processing Status: completed');
     console.log('  - N8N Triggered: true');
     console.log('  - Frontend Response: Ready to send AI response to user');
-    
+
     console.log('===========================================\n');
 
     // Update the message with AI response from n8n
@@ -829,7 +836,7 @@ router.post('/process', asyncHandler(async (req, res) => {
     } else {
       logger.warn('No message_id available, skipping message update');
       console.log('⚠️ No message_id available, skipping message update');
-      
+
       // Try to create a new message record if none exists
       try {
         console.log('🆕 Attempting to create new message record...');
@@ -1225,17 +1232,49 @@ router.get('/messages/:messageId/status', asyncHandler(async (req, res) => {
 
   console.log(`🔍 Status endpoint called for message: ${messageId}`);
 
-  // Get message without user verification (for N8N polling)
-  const { data: message, error } = await supabaseAdmin
+  // Get message from chat_messages table
+  const { data: message, error: messageError } = await supabaseAdmin
     .from('chat_messages')
     .select('id, message, response, message_type, created_at, metadata')
     .eq('id', messageId)
     .single();
 
-  if (error || !message) {
-    console.log(`❌ Message not found: ${messageId}`, error);
+  if (messageError || !message) {
+    console.log(`❌ Message not found: ${messageId}`, messageError);
     throw new AppError('Message not found', 404, 'MESSAGE_NOT_FOUND');
   }
+
+  // Get trained_data from training_data table using message_id
+  const { data: trainingData, error: trainingError } = await supabaseAdmin
+    .from('training_data')
+    .select('trained_data')
+    .eq('message_id', messageId)
+    .maybeSingle();
+
+  let trainedData = null;
+  if (trainingError) {
+    console.log(`⚠️ Error fetching training_data for message_id ${messageId}:`, trainingError);
+  } else if (trainingData && trainingData.trained_data) {
+    trainedData = trainingData.trained_data;
+
+    // If trained_data exists, update response field in chat_messages table
+    if (!message.response || message.response !== trainedData) {
+      const { error: updateError } = await supabaseAdmin
+        .from('chat_messages')
+        .update({ response: trainedData })
+        .eq('id', messageId);
+
+      if (updateError) {
+        console.log(`⚠️ Failed to update response in chat_messages for message_id ${messageId}:`, updateError);
+      } else {
+        console.log(`✅ Updated response in chat_messages for message_id ${messageId}`);
+        // Also update the message object for response
+        message.response = trainedData;
+      }
+    }
+  }
+
+  console.log('🔍 Message:', message);
 
   console.log(`✅ Message found:`, {
     id: message.id,
@@ -1243,7 +1282,8 @@ router.get('/messages/:messageId/status', asyncHandler(async (req, res) => {
     responseLength: message.response?.length || 0,
     responsePreview: message.response ? message.response.substring(0, 100) + '...' : 'No response',
     messageType: message.message_type,
-    metadata: message.metadata
+    metadata: message.metadata,
+    trainedData: trainedData ? (trainedData.substring ? trainedData.substring(0, 100) + '...' : '[object]') : 'No trained_data'
   });
 
   res.json({

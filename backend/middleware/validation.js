@@ -23,7 +23,9 @@ const validRoles = [
   'teacher',
   'student',
   'parent',
-  'potential_parent'
+  'potential_parent',
+  'personnel',
+  'manager'
 ];
 
 // Login validation
@@ -47,6 +49,13 @@ const validateUserRegistration = [
     .isEmail()
     .normalizeEmail()
     .withMessage('Please provide a valid email'),
+  body('username')
+    .notEmpty()
+    .withMessage('Username is required')
+    .isLength({ min: 3, max: 30 })
+    .withMessage('Username must be between 3 and 30 characters')
+    .matches(/^[a-zA-Z0-9_]+$/)
+    .withMessage('Username can only contain letters, numbers, and underscores'),
   body('password')
     .isLength({ min: 8 })
     .withMessage('Password must be at least 8 characters')
@@ -63,12 +72,24 @@ const validateUserRegistration = [
     .isLength({ min: 2, max: 50 })
     .withMessage('Last name must be between 2 and 50 characters'),
   body('role')
+    .optional()
     .isIn(validRoles)
     .withMessage(`Role must be one of: ${validRoles.join(', ')}`),
+  body('profile')
+    .optional()
+    .isIn(validRoles)
+    .withMessage(`Profile must be one of: ${validRoles.join(', ')}`),
   body('phone')
     .optional()
     .isMobilePhone()
     .withMessage('Please provide a valid phone number'),
+  // Custom validation to ensure either role or profile is provided
+  body().custom((value, { req }) => {
+    if (!req.body.role && !req.body.profile) {
+      throw new Error('Either role or profile must be provided');
+    }
+    return true;
+  }),
   handleValidationErrors
 ];
 
@@ -108,8 +129,22 @@ const validateFileUpload = [
 // ID parameter validation
 const validateId = [
   param('id')
-    .isUUID()
-    .withMessage('ID must be a valid UUID'),
+    .optional()
+    .isInt({ min: 1 })
+    .withMessage('ID must be a valid positive integer'),
+  param('userId')
+    .optional()
+    .isInt({ min: 1 })
+    .withMessage('User ID must be a valid positive integer'),
+  // Custom validation to ensure at least one ID parameter is provided
+  body().custom((value, { req }) => {
+    const id = req.params.id;
+    const userId = req.params.userId;
+    if (!id && !userId) {
+      throw new Error('Either id or userId parameter must be provided');
+    }
+    return true;
+  }),
   handleValidationErrors
 ];
 

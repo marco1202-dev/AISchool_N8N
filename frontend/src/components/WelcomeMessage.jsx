@@ -12,7 +12,7 @@ const WelcomeMessage = () => {
         {/* Welcome Header */}
         <div className="mb-8">
           <h1 className="text-4xl font-bold text-white mb-4">
-            Gemini for Eyüboğlu Eğitim Kurumları
+            Eyüboğlu AI
           </h1>
           <p className="text-lg text-gray-400">
             Hello {user?.name || 'there'}! I'm here to help you with your studies and answer any questions you might have.

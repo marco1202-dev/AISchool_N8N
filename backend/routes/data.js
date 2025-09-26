@@ -113,7 +113,11 @@ router.post('/upload', authenticateToken, upload.single('file'), asyncHandler(as
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${process.env.N8N_API_KEY}`
         },
-        timeout: 5000
+        timeout: 5000,
+        maxRedirects: 5,
+        validateStatus: function (status) {
+          return status >= 200 && status < 500;
+        }
       });
 
       logger.info(`N8N workflow triggered for file: ${req.file.originalname}`);
@@ -412,7 +416,19 @@ router.post('/sync', authenticateToken, asyncHandler(async (req, res) => {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${process.env.N8N_API_KEY}`
       },
-      timeout: 10000
+      timeout: 10000,
+      // Enhanced HTTPS configuration for N8N server
+      httpsAgent: new (require('https').Agent)({
+        rejectUnauthorized: false, // Allow self-signed certificates
+        secureProtocol: 'TLSv1_2_method',
+        ciphers: 'HIGH:!aNULL:!eNULL:!EXPORT:!DES:!RC4:!MD5:!PSK:!SRP:!CAMELLIA',
+        honorCipherOrder: true,
+        checkServerIdentity: () => undefined // Skip hostname verification
+      }),
+      maxRedirects: 5,
+      validateStatus: function (status) {
+        return status >= 200 && status < 500;
+      }
     });
 
     // Log sync request

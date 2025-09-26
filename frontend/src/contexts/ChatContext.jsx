@@ -26,7 +26,15 @@ export const ChatProvider = ({ children }) => {
   // Load chat sessions when authenticated
   useEffect(() => {
     if (isAuthenticated) {
+      // Clear current session and messages to show welcome page
+      setCurrentSession(null);
+      setMessages([]);
       loadChatSessions();
+    } else {
+      // Clear everything when not authenticated
+      setCurrentSession(null);
+      setMessages([]);
+      setChatSessions([]);
     }
   }, [isAuthenticated]);
 
@@ -67,7 +75,7 @@ export const ChatProvider = ({ children }) => {
     // Retry configuration
     let retryCount = 0;
     const maxRetries = 2;
-    
+
     const attemptSendMessage = async () => {
       try {
         const response = await api.post('/api/chat/message', {
@@ -118,23 +126,23 @@ export const ChatProvider = ({ children }) => {
         }
       } catch (error) {
         console.error(`Send message attempt ${retryCount + 1} failed:`, error);
-        
+
         // Retry logic for network errors or timeouts
-        if (retryCount < maxRetries && 
-            (error.code === 'ECONNABORTED' || 
-             error.message.includes('timeout') || 
-             !error.response)) {
+        if (retryCount < maxRetries &&
+          (error.code === 'ECONNABORTED' ||
+            error.message.includes('timeout') ||
+            !error.response)) {
           retryCount++;
           console.log(`Retrying message send (attempt ${retryCount}/${maxRetries})...`);
-          
+
           // Wait before retry (exponential backoff)
           await new Promise(resolve => setTimeout(resolve, 1000 * retryCount));
           return attemptSendMessage();
         }
-        
+
         // Final failure - show error message
         let errorContent = 'Mesaj gönderilirken bir hata oluştu. Lütfen tekrar deneyin.';
-        
+
         if (error.code === 'ECONNABORTED' || error.message.includes('timeout')) {
           errorContent = 'İstek zaman aşımına uğradı. Lütfen tekrar deneyin.';
         } else if (error.response?.status === 500) {
@@ -169,7 +177,7 @@ export const ChatProvider = ({ children }) => {
     const poll = async () => {
       try {
         console.log(`🔄 Polling attempt ${attempts + 1}/${maxAttempts} for message: ${messageId}`);
-        
+
         // Use the status endpoint that doesn't require authentication
         const response = await api.get(`/api/chat/messages/${messageId}/status`);
 
@@ -184,7 +192,7 @@ export const ChatProvider = ({ children }) => {
         if (response.data.success && response.data.data?.response) {
           // Check if this is the final trained_data response (not the processing message)
           const isFinalTrainedData = response.data.data.response !== "I'm processing your files and will respond shortly...";
-          
+
           console.log('🔍 Polling Response Analysis:', {
             messageId: messageId,
             responseContent: response.data.data.response,
@@ -193,7 +201,7 @@ export const ChatProvider = ({ children }) => {
             processingStatus: response.data.data.processing,
             metadata: response.data.data.metadata
           });
-          
+
           if (isFinalTrainedData) {
             // Log final trained data response
             console.log('🎯 Final Trained Data Received from N8N:', {
@@ -208,13 +216,13 @@ export const ChatProvider = ({ children }) => {
             // Update the message with final trained data response
             setMessages(prev => prev.map(msg =>
               msg.messageId === messageId
-                ? { 
-                    ...msg, 
-                    content: response.data.data.response, 
-                    processing: false,
-                    isTrainedData: true,
-                    finalResponse: true
-                  }
+                ? {
+                  ...msg,
+                  content: response.data.data.response,
+                  processing: false,
+                  isTrainedData: true,
+                  finalResponse: true
+                }
                 : msg
             ));
             console.log('✅ Message updated with final trained data from N8N');
@@ -241,25 +249,25 @@ export const ChatProvider = ({ children }) => {
         } else {
           // Timeout - update with error message
           console.log('❌ Polling timeout reached, checking for final response...');
-          
+
           // Try one more time to get the final response
           try {
             const finalCheck = await api.get(`/api/chat/messages/${messageId}/status`);
             if (finalCheck.data.success && finalCheck.data.data?.response) {
               const finalResponse = finalCheck.data.data.response;
               const isFinal = finalResponse !== "I'm processing your files and will respond shortly...";
-              
+
               if (isFinal) {
                 console.log('🎯 Found final response on timeout check:', finalResponse.substring(0, 100) + '...');
                 setMessages(prev => prev.map(msg =>
                   msg.messageId === messageId
-                    ? { 
-                        ...msg, 
-                        content: finalResponse, 
-                        processing: false,
-                        isTrainedData: true,
-                        finalResponse: true
-                      }
+                    ? {
+                      ...msg,
+                      content: finalResponse,
+                      processing: false,
+                      isTrainedData: true,
+                      finalResponse: true
+                    }
                     : msg
                 ));
                 return;
@@ -268,7 +276,7 @@ export const ChatProvider = ({ children }) => {
           } catch (finalCheckError) {
             console.log('⚠️ Final check failed:', finalCheckError);
           }
-          
+
           // Update with timeout message
           setMessages(prev => prev.map(msg =>
             msg.messageId === messageId
@@ -356,13 +364,13 @@ export const ChatProvider = ({ children }) => {
         }).flat(); // Flatten the array of message arrays
 
         setMessages(transformedMessages);
-        
+
         // Check if any messages are still processing and need trained_data updates
-        const processingMessages = transformedMessages.filter(msg => 
-          msg.sender === 'ai' && 
+        const processingMessages = transformedMessages.filter(msg =>
+          msg.sender === 'ai' &&
           msg.content === "I'm processing your files and will respond shortly..."
         );
-        
+
         if (processingMessages.length > 0) {
           console.log('🔄 Found processing messages, checking for trained_data updates...');
           processingMessages.forEach(async (msg) => {
@@ -397,18 +405,18 @@ export const ChatProvider = ({ children }) => {
 
   // Utility function to log current trained data state
   const logTrainedDataState = () => {
-    const trainedDataMessages = messages.filter(msg => 
-      msg.sender === 'ai' && 
-      msg.content && 
-      msg.isTrainedData && 
+    const trainedDataMessages = messages.filter(msg =>
+      msg.sender === 'ai' &&
+      msg.content &&
+      msg.isTrainedData &&
       msg.finalResponse
     );
-    
-    const processingMessages = messages.filter(msg => 
-      msg.sender === 'ai' && 
+
+    const processingMessages = messages.filter(msg =>
+      msg.sender === 'ai' &&
       msg.processing === true
     );
-    
+
     console.log('📊 Current Trained Data State:', {
       totalMessages: messages.length,
       trainedDataCount: trainedDataMessages.length,
@@ -433,33 +441,33 @@ export const ChatProvider = ({ children }) => {
   // Function to manually check for trained data updates
   const checkForTrainedDataUpdates = async () => {
     if (!currentSession) return;
-    
+
     try {
       console.log('🔄 Manually checking for trained data updates...');
       const response = await api.get(`/api/chat/sessions/${currentSession.id}/messages`);
-      
+
       if (response.data.success) {
         const backendMessages = response.data.data?.messages || response.data.messages || [];
-        
+
         // Check for new trained data responses
-        const newTrainedData = backendMessages.filter(msg => 
-          msg.response && 
+        const newTrainedData = backendMessages.filter(msg =>
+          msg.response &&
           msg.response !== "I'm processing your files and will respond shortly..."
         );
-        
+
         if (newTrainedData.length > 0) {
           console.log('🎯 Found new trained data:', newTrainedData.length, 'responses');
-          
+
           // Update messages with new trained data
           setMessages(prev => {
             const updatedMessages = [...prev];
-            
+
             newTrainedData.forEach(backendMsg => {
-              const existingMsgIndex = updatedMessages.findIndex(msg => 
-                msg.messageId === backendMsg.id || 
+              const existingMsgIndex = updatedMessages.findIndex(msg =>
+                msg.messageId === backendMsg.id ||
                 msg.id === `${backendMsg.id}-ai`
               );
-              
+
               if (existingMsgIndex !== -1) {
                 // Update existing message
                 updatedMessages[existingMsgIndex] = {
@@ -474,7 +482,7 @@ export const ChatProvider = ({ children }) => {
                 console.log('⚠️ No matching frontend message found for backend message:', backendMsg.id);
               }
             });
-            
+
             return updatedMessages;
           });
         } else {
@@ -490,56 +498,56 @@ export const ChatProvider = ({ children }) => {
   const checkSpecificMessageForTrainedData = async (messageId) => {
     try {
       console.log(`🔍 Directly checking message ${messageId} for trained_data...`);
-      
+
       // Try the status endpoint first
       const statusResponse = await api.get(`/api/chat/messages/${messageId}/status`);
       console.log('📡 Status endpoint response:', statusResponse.data);
-      
+
       if (statusResponse.data.success && statusResponse.data.data?.response) {
         const response = statusResponse.data.data.response;
         const isFinal = response !== "I'm processing your files and will respond shortly...";
-        
+
         if (isFinal) {
           console.log('🎯 Found trained_data in status endpoint:', response.substring(0, 100) + '...');
-          
+
           // Update the message
           setMessages(prev => prev.map(msg =>
             msg.messageId === messageId
-              ? { 
-                  ...msg, 
-                  content: response, 
-                  processing: false,
-                  isTrainedData: true,
-                  finalResponse: true
-                }
+              ? {
+                ...msg,
+                content: response,
+                processing: false,
+                isTrainedData: true,
+                finalResponse: true
+              }
               : msg
           ));
           return true;
         }
       }
-      
+
       // If status endpoint doesn't have final response, try the main message endpoint
       try {
         const messageResponse = await api.get(`/api/chat/messages/${messageId}`);
         console.log('📡 Main message endpoint response:', messageResponse.data);
-        
+
         if (messageResponse.data.success && messageResponse.data.data?.response) {
           const response = messageResponse.data.data.response;
           const isFinal = response !== "I'm processing your files and will respond shortly...";
-          
+
           if (isFinal) {
             console.log('🎯 Found trained_data in main message endpoint:', response.substring(0, 100) + '...');
-            
+
             // Update the message
             setMessages(prev => prev.map(msg =>
               msg.messageId === messageId
-                ? { 
-                    ...msg, 
-                    content: response, 
-                    processing: false,
-                    isTrainedData: true,
-                    finalResponse: true
-                  }
+                ? {
+                  ...msg,
+                  content: response,
+                  processing: false,
+                  isTrainedData: true,
+                  finalResponse: true
+                }
                 : msg
             ));
             return true;
@@ -548,10 +556,10 @@ export const ChatProvider = ({ children }) => {
       } catch (messageError) {
         console.log('⚠️ Main message endpoint failed:', messageError);
       }
-      
+
       console.log('❌ No trained_data found for message:', messageId);
       return false;
-      
+
     } catch (error) {
       console.error('Failed to check specific message for trained_data:', error);
       return false;
@@ -562,11 +570,11 @@ export const ChatProvider = ({ children }) => {
   const verifyMessageIdForPolling = async (messageId) => {
     try {
       console.log(`🔍 Verifying message ID for polling: ${messageId}`);
-      
+
       // Check if message exists in database
       const response = await api.get(`/api/chat/messages/${messageId}/status`);
       console.log('📡 Message verification response:', response.data);
-      
+
       if (response.data.success) {
         const message = response.data.data;
         console.log('✅ Message verified:', {
@@ -577,7 +585,7 @@ export const ChatProvider = ({ children }) => {
           messageType: message.message_type,
           createdAt: message.created_at
         });
-        
+
         // Check if this message has the trained_data
         if (message.response && message.response !== "I'm processing your files and will respond shortly...") {
           console.log('🎯 This message already has trained_data!');
@@ -587,7 +595,7 @@ export const ChatProvider = ({ children }) => {
           return false;
         }
       }
-      
+
       return false;
     } catch (error) {
       console.error('Failed to verify message ID:', error);
@@ -600,7 +608,7 @@ export const ChatProvider = ({ children }) => {
     console.log('🔍 === MESSAGE STATUS DEBUG ===');
     console.log('Current Session:', currentSession?.id || 'None');
     console.log('Total Messages:', messages.length);
-    
+
     messages.forEach((msg, index) => {
       console.log(`Message ${index + 1}:`, {
         id: msg.id,
@@ -613,7 +621,7 @@ export const ChatProvider = ({ children }) => {
         timestamp: msg.timestamp
       });
     });
-    
+
     // Check for processing messages
     const processingMessages = messages.filter(msg => msg.processing === true);
     if (processingMessages.length > 0) {
@@ -622,7 +630,7 @@ export const ChatProvider = ({ children }) => {
         console.log(`  - Message ID: ${msg.messageId}, Content: ${msg.content}`);
       });
     }
-    
+
     // Check for trained data messages
     const trainedDataMessages = messages.filter(msg => msg.isTrainedData === true);
     if (trainedDataMessages.length > 0) {
@@ -631,7 +639,7 @@ export const ChatProvider = ({ children }) => {
         console.log(`  - Message ID: ${msg.messageId}, Content: ${msg.content?.substring(0, 100)}...`);
       });
     }
-    
+
     console.log('=== END DEBUG ===');
   };
 

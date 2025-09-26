@@ -3,6 +3,8 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const path = require('path');
+const https = require('https');
+const fs = require('fs');
 require('dotenv').config();
 
 const authRoutes = require('./routes/auth');
@@ -15,6 +17,9 @@ const { logger } = require('./utils/logger');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// Trust proxy for rate limiting and IP detection
+app.set('trust proxy', 1);
 
 // Security middleware
 app.use(helmet({
@@ -44,8 +49,8 @@ app.use(limiter);
 // CORS configuration
 app.use(cors({
   origin: process.env.NODE_ENV === 'production'
-    ? ['https://yourdomain.com']
-    : ['http://localhost:3000', 'http://localhost:5000', 'http://127.0.0.1:3000', 'http://127.0.0.1:5000'],
+    ? ['https://evo.tr', 'https://www.evo.tr']
+    : ['http://localhost:3000', 'http://localhost:5000', 'http://127.0.0.1:3000', 'http://127.0.0.1:5000', 'http://evo.tr', 'http://www.evo.tr'],
   credentials: true
 }));
 
@@ -92,12 +97,30 @@ process.on('uncaughtException', (error) => {
   process.exit(1);
 });
 
+// SSL Certificate configuration
+const sslOptions = process.env.NODE_ENV === 'production' ? {
+  key: fs.readFileSync(process.env.SSL_KEY_PATH || '/etc/ssl/private/evo.tr.key'),
+  cert: fs.readFileSync(process.env.SSL_CERT_PATH || '/etc/ssl/certs/evo.tr.crt'),
+  ca: process.env.SSL_CA_PATH ? fs.readFileSync(process.env.SSL_CA_PATH) : undefined
+} : null;
+
 // Start server
-app.listen(PORT, () => {
-  logger.info(`🚀 AI School Agent System running on port ${PORT}`);
-  logger.info(`📚 Environment: ${process.env.NODE_ENV}`);
-  logger.info(`🔗 Frontend: http://localhost:${PORT}`);
-  logger.info(`🔗 API Health: http://localhost:${PORT}/api/health`);
-});
+if (process.env.NODE_ENV === 'production' && sslOptions) {
+  // HTTPS server for production
+  https.createServer(sslOptions, app).listen(PORT, () => {
+    logger.info(`🚀 AI School Agent System running on HTTPS port ${PORT}`);
+    logger.info(`📚 Environment: ${process.env.NODE_ENV}`);
+    logger.info(`🔗 Frontend: https://evo.tr`);
+    logger.info(`🔗 API Health: https://evo.tr/api/health`);
+  });
+} else {
+  // HTTP server for development
+  app.listen(PORT, () => {
+    logger.info(`🚀 AI School Agent System running on HTTP port ${PORT}`);
+    logger.info(`📚 Environment: ${process.env.NODE_ENV}`);
+    logger.info(`🔗 Frontend: http://localhost:${PORT}`);
+    logger.info(`🔗 API Health: http://localhost:${PORT}/api/health`);
+  });
+}
 
 module.exports = app;

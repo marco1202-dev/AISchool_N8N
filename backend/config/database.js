@@ -7,9 +7,17 @@ const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
-  logger.error('Missing required Supabase environment variables');
-  // Don't exit immediately, let the server handle the error
-  throw new Error('Missing required Supabase environment variables');
+  logger.warn('Missing required Supabase environment variables - running in limited mode');
+  // Create dummy clients for testing HTTPS deployment
+  module.exports = {
+    supabase: null,
+    supabaseAdmin: null,
+    testConnection: async () => {
+      logger.warn('Database connection skipped - Supabase not configured');
+      return false;
+    }
+  };
+  return;
 }
 
 // Client for user operations (with RLS)
